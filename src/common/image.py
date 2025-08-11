@@ -64,7 +64,7 @@ def render_color_ascii_image(quantized, downscale, get_glyph_fn, tile_size, out_
     return out_img
 
 
-def render_ascii_edge(image, get_glyph_fn, tile_size, out_shape):
+def render_ascii_edge(magnitude, theta, get_glyph_fn, tile_size, out_shape):
     original_height, original_width = out_shape
     out_img = np.zeros(out_shape, dtype=np.uint8)
 
@@ -73,11 +73,27 @@ def render_ascii_edge(image, get_glyph_fn, tile_size, out_shape):
             block_i = i // tile_size
             block_j = j // tile_size
 
-            angle = image[block_i, block_j]
-            if angle == -1:
+            edge = magnitude[block_i, block_j]
+            if edge == 0:
                 continue
 
-            ascii_tile = get_glyph_fn(angle)
+            angle = theta[block_i, block_j]
+            abs_angle = abs(angle)
+            # angle_index = np.clip(math.floor(angle * 4), 0, 3)
+            if 0.0 <= abs_angle < 0.05:
+                angle_index = 1  # vertical
+            elif 0.9 < abs_angle <= 1.0:
+                angle_index = 1  # vertical
+            elif 0.45 < abs_angle < 0.55:
+                angle_index = 2  # horizontal
+            elif 0.05 < abs_angle <= 0.45:
+                angle_index = 4 if angle > 0 else 3
+            elif 0.55 < abs_angle < 0.9:
+                angle_index = 3 if angle > 0 else 4
+            else:
+                angle_index = 0
+
+            ascii_tile = get_glyph_fn(angle_index)
             h = min(tile_size, original_height - i)
             w = min(tile_size, original_width - j)
 
@@ -86,7 +102,9 @@ def render_ascii_edge(image, get_glyph_fn, tile_size, out_shape):
     return out_img
 
 
-def render_color_ascii_edge(image, downscale, get_glyph_fn, tile_size, out_shape):
+def render_color_ascii_edge(
+    magnitude, theta, downscale, get_glyph_fn, tile_size, out_shape
+):
     original_height, original_width = out_shape
     out_img = np.zeros((original_height, original_width, 3), dtype=np.uint8)
 
@@ -95,11 +113,27 @@ def render_color_ascii_edge(image, downscale, get_glyph_fn, tile_size, out_shape
             block_i = i // tile_size
             block_j = j // tile_size
 
-            angle = image[block_i, block_j]
-            if angle == -1:
+            edge = magnitude[block_i, block_j]
+            if edge == 0:
                 continue
 
-            ascii_tile = get_glyph_fn(angle).astype(np.float32) / 255.0
+            angle = theta[block_i, block_j]
+            abs_angle = abs(angle)
+            # angle_index = np.clip(math.floor(angle * 4), 0, 3)
+            if 0.0 <= abs_angle < 0.05:
+                angle_index = 1  # vertical
+            elif 0.9 < abs_angle <= 1.0:
+                angle_index = 1  # vertical
+            elif 0.45 < abs_angle < 0.55:
+                angle_index = 2  # horizontal
+            elif 0.05 < abs_angle <= 0.45:
+                angle_index = 4 if angle > 0 else 3
+            elif 0.55 < abs_angle < 0.9:
+                angle_index = 3 if angle > 0 else 4
+            else:
+                angle_index = 0
+
+            ascii_tile = get_glyph_fn(angle_index).astype(np.float32) / 255.0
             color = downscale[block_i, block_j].astype(np.float32) / 255.0
             colored_tile = (
                 ascii_tile[..., None] * color[None, None, :]
